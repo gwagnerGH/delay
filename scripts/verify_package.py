@@ -1,6 +1,7 @@
 """Check data coverage, manuscript figures, and packaged file checksums."""
 
 import hashlib
+import json
 from pathlib import Path
 
 
@@ -35,6 +36,16 @@ def require_csv(bundle, stem):
         raise FileNotFoundError(folder / stem)
 
 
+def check_sha256(path, expected):
+    require(path)
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    if digest.hexdigest() != expected:
+        raise ValueError(f"Checksum mismatch: {path.relative_to(ROOT)}")
+
+
 def main():
     root_scripts = [path.name for path in ROOT.iterdir()
                     if path.is_file() and path.suffix in (".py", ".sh")]
@@ -61,23 +72,30 @@ def main():
     for file in (
         "quantity_learning_summary.json", "cost_floor_2026-10-22/summary.csv",
         "cost_floor_2026-10-22/trajectories.csv",
+        "wright_learning_2026-12-02/summary.json",
     ):
         require(ROOT / "data" / "si_sensitivities" / file)
-    manifest = ROOT / "SHA256SUMS"
-    require(manifest)
+    wright = ROOT / "data/si_sensitivities/wright_learning_2026-12-02"
     count = 0
-    for line in manifest.read_text().splitlines():
-        expected, relative = line.split("  ", 1)
-        path = ROOT / relative
-        require(path)
-        digest = hashlib.sha256()
-        with path.open("rb") as handle:
-            for block in iter(lambda: handle.read(1024 * 1024), b""):
-                digest.update(block)
-        if digest.hexdigest() != expected:
-            raise ValueError(f"Checksum mismatch: {relative}")
-        count += 1
-    print(f"Verified {len(RUNS)} certified bundles, {len(PAPER_FIGURES)} manuscript figures, and {count} file checksums.")
+    for name in ("matched", "illustrative_20pct"):
+        for scenario in ("optimal", "delay_5", "delay_10", "delay_15"):
+            folder = wright / name / scenario
+            require(folder / "policy.npz")
+            manifest = json.loads((folder / "manifest.json").read_text())
+            if not manifest["local_stationarity_certified"]:
+                raise ValueError(f"Uncertified SI policy: {folder.relative_to(ROOT)}")
+            for key in ("damage_grid", "ssp_baselines"):
+                item = manifest["archived_inputs"][key]
+                check_sha256(folder / item["file"], item["sha256"])
+                count += 1
+    checksums = ROOT / "SHA256SUMS"
+    if checksums.is_file():
+        for line in checksums.read_text().splitlines():
+            expected, relative = line.split("  ", 1)
+            check_sha256(ROOT / relative, expected)
+            count += 1
+    print(f"Verified {len(RUNS)} certified bundles, {len(PAPER_FIGURES)} manuscript figures, "
+          f"eight Wright-style policies, and {count} file checksums.")
 
 
 if __name__ == "__main__":

@@ -186,6 +186,8 @@ def main(argv=None):
                         help="Non-compressible share of 2030 marginal abatement and removal costs")
     parser.add_argument("--learning-reference-year", type=int,
                         help="Use cumulative mitigated tons divided by fixed cumulative BAU tons through this calendar year; omit for inherited average-share learning")
+    parser.add_argument("--wright-exponent", type=float,
+                        help="Positive b for the learning multiplier (1 + Q/Q_ref)^(-b); requires --learning-reference-year and zero --tech-scale")
     parser.add_argument("--backstop", choices=("s_curve", "cubic", "exp_cubic"),
                         default=BASELINE.backstop)
     parser.add_argument("--gamma", type=float, default=BASELINE.gamma,
@@ -248,6 +250,10 @@ def main(argv=None):
         parser.error("Technology rates and gamma must be nonnegative")
     if not np.isfinite(args.cost_floor) or not 0 <= args.cost_floor < 1:
         parser.error("--cost-floor must be finite and in [0, 1)")
+    if args.wright_exponent is not None and (
+            not np.isfinite(args.wright_exponent) or args.wright_exponent <= 0
+            or args.tech_scale != 0 or args.learning_reference_year is None):
+        parser.error("--wright-exponent must be positive and requires --learning-reference-year and zero --tech-scale")
     if args.damage is None:
         args.damage = DEFAULT_INPUTS / f"{args.tree}_damages.npz"
     if args.start is None:
@@ -270,6 +276,7 @@ def main(argv=None):
         growth=args.growth, tech_const=args.tech_const,
         cost_floor=args.cost_floor,
         tech_scale=args.tech_scale, learning_reference_year=args.learning_reference_year,
+        wright_exponent=args.wright_exponent,
         backstop=args.backstop, gamma=args.gamma,
         backstop_curvature=args.backstop_curvature,
         mac_horizontal_shift=args.mac_horizontal_shift,
@@ -586,12 +593,14 @@ def main(argv=None):
     manifest = dict(model="EZDelay revised smooth five-year-flow",
         tree=args.tree, decision_times=TREES[args.tree], prob_scale=args.prob_scale,
         damage_source=str(args.damage.resolve()),
-        start_source=str(args.start.resolve()), endogenous_learning=bool(args.tech_scale),
+        start_source=str(args.start.resolve()),
+        endogenous_learning=bool(args.tech_scale or args.wright_exponent),
         growth=args.growth, terminal_continuation=terminal_metadata,
         terminal_start_year=2025+TREES[args.tree][-1],
         tech_const=args.tech_const, tech_scale=args.tech_scale,
         cost_floor=args.cost_floor,
         learning_reference_year=args.learning_reference_year,
+        wright_exponent=args.wright_exponent,
         backstop=args.backstop, gamma=args.gamma,
         backstop_curvature=args.backstop_curvature, no_free_lunch=True,
         mac_horizontal_shift=args.mac_horizontal_shift,
@@ -601,6 +610,8 @@ def main(argv=None):
         climate_consumption_accounting=("common_five_year_physical_calendar"
             if args.common_damage_grid is not None else "inherited_decision_interval_interpolation"),
         technology_timing="five_year", learning_timing=(
+            "wright_cumulative_tons_over_fixed_BAU_to_reference_year"
+            if args.wright_exponent is not None else
             ("cumulative_tons_over_fixed_BAU_to_reference_year"
              if args.learning_reference_year is not None else
              "BAU_weighted_mitigation_to_five_year_date") if args.tech_scale else None),

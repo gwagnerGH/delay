@@ -1,0 +1,75 @@
+{
+  "calibration": {
+    "reference_year": 2100,
+    "q_ref_gtco2": 2542.7370024999996,
+    "mean_original_multiplier_2100": 0.14190199187291247,
+    "exogenous_multiplier_2100": 0.34716516005195247,
+    "reference_policy": "tech_grid_004, optimal scenario in the 10-year comparison",
+    "reference_policy_source": "data/R_and_R/download-technology/certified_node_metrics.csv.gz"
+  },
+  "calibrations": {
+    "matched": {
+      "wright_exponent_minus_b": -1.4771682749930781,
+      "shifted_stock_doubling_cost_reduction_pct": 64.08068543578095,
+      "no_delay_price_2025_dollars_per_ton": 169.2604475918908,
+      "no_delay_mitigation_2025_pct": 56.46527419328594,
+      "policies": {
+        "0": {
+          "utility": 755.3680872255244,
+          "max_feasible_foc_gap_dollars_per_ton": 0.2961747165481145,
+          "mean_cost_multiplier_2100": 0.13758989504025174
+        },
+        "5": {
+          "utility": 755.3034922477565,
+          "max_feasible_foc_gap_dollars_per_ton": 0.43367863045189436,
+          "mean_cost_multiplier_2100": 0.14073528147788167,
+          "dwl_pct_per_year": 3.1797196984035825
+        },
+        "10": {
+          "utility": 755.2229369959135,
+          "max_feasible_foc_gap_dollars_per_ton": 0.5135470540284114,
+          "mean_cost_multiplier_2100": 0.14531657665041164,
+          "dwl_pct_per_year": 3.5781213163401215
+        },
+        "15": {
+          "utility": 755.1223540866515,
+          "max_feasible_foc_gap_dollars_per_ton": 0.35795904269393025,
+          "mean_cost_multiplier_2100": 0.1510267124131075,
+          "dwl_pct_per_year": 4.045736650473364
+        }
+      }
+    },
+    "illustrative_20pct": {
+      "wright_exponent_minus_b": -0.3219280948873623,
+      "shifted_stock_doubling_cost_reduction_pct": 19.999999999999996,
+      "no_delay_price_2025_dollars_per_ton": 184.40590234432338,
+      "no_delay_mitigation_2025_pct": 59.205851951810814,
+      "policies": {
+        "0": {
+          "utility": 755.149534917171,
+          "max_feasible_foc_gap_dollars_per_ton": 0.27381997674952424,
+          "mean_cost_multiplier_2100": 0.28549170954891556
+        },
+        "5": {
+          "utility": 755.0771720253337,
+          "max_feasible_foc_gap_dollars_per_ton": 0.4766885728710585,
+          "mean_cost_multiplier_2100": 0.2870027061515562,
+          "dwl_pct_per_year": 3.567286800216496
+        },
+        "10": {
+          "utility": 754.987851811731,
+          "max_feasible_foc_gap_dollars_per_ton": 0.633244864027893,
+          "mean_cost_multiplier_2100": 0.28885719907730334,
+          "dwl_pct_per_year": 3.991818017507409
+        },
+        "15": {
+          "utility": 754.8777862217308,
+          "max_feasible_foc_gap_dollars_per_ton": 0.459232169854335,
+          "mean_cost_multiplier_2100": 0.2912361602740463,
+          "dwl_pct_per_year": 4.481263106490907
+        }
+      }
+    }
+  },
+  "dwl_definition": "Annual consumption compensation during the entire delay window, in percent."
+}

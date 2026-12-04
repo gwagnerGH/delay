@@ -445,12 +445,20 @@ class LearningFiveYearFlowObjective(FiveYearFlowObjective):
     The average uses BAU-emissions weights over all completed years, including
     years since the most recent decision. The decision control remains fixed
     within its interval, but the resulting learning continues to accumulate.
+    With a Wright exponent, cumulative abatement divided by fixed BAU emissions
+    scales the exogenous trend by (1 + cumulative_abatement/reference)**(-b).
     """
 
-    def __init__(self, tree, damage, cost, emissions, *, learning_reference_year=None, **kwargs):
+    def __init__(self, tree, damage, cost, emissions, *, learning_reference_year=None,
+                 wright_exponent=None, **kwargs):
         scale = float(cost.tech_scale)
-        if scale <= 0:
-            raise ValueError("Learning experiment requires tech_scale > 0")
+        if wright_exponent is None:
+            if scale <= 0:
+                raise ValueError("Learning experiment requires tech_scale > 0")
+        elif (not np.isfinite(wright_exponent) or wright_exponent <= 0
+              or scale != 0 or learning_reference_year is None):
+            raise ValueError("Wright learning requires a positive exponent, zero tech_scale, and a learning reference year")
+        self.wright_exponent = wright_exponent
         cost.tech_scale = 0.0
         try:
             super().__init__(tree, damage, cost, emissions, **kwargs)
@@ -496,19 +504,29 @@ class LearningFiveYearFlowObjective(FiveYearFlowObjective):
         for elapsed, matrix in self._learning_weight_matrices.items():
             average = matrix @ m
             exponent = self.tree.base_year+elapsed-self.cost.anchor_year
-            tech_base = 1.0-(self.cost.tech_const+self.cost.tech_scale*average)/100.0
-            if np.any(tech_base <= 0):
-                raise FloatingPointError("Nonpositive learning-technology base")
-            original_technology = tech_base**exponent
+            if self.wright_exponent is None:
+                tech_base = 1.0-(self.cost.tech_const+self.cost.tech_scale*average)/100.0
+                if np.any(tech_base <= 0):
+                    raise FloatingPointError("Nonpositive learning-technology base")
+                original_technology = tech_base**exponent
+                if with_derivatives:
+                    slope = (exponent*tech_base**(exponent-1.0)
+                             *(-self.cost.tech_scale/100.0))
+            else:
+                shifted_stock = 1.0 + average
+                if np.any(shifted_stock <= 0):
+                    raise FloatingPointError("Nonpositive shifted Wright learning stock")
+                exogenous = (1.0-self.cost.tech_const/100.0)**exponent
+                original_technology = exogenous*shifted_stock**(-self.wright_exponent)
+                if with_derivatives:
+                    slope = -self.wright_exponent*original_technology/shifted_stock
             floor_weight = (1.0-self.cost_floor if
                             self.tree.base_year+elapsed >= self.cost.anchor_year else 1.0)
             technology = ((self.cost_floor+floor_weight*original_technology) if
                           self.tree.base_year+elapsed >= self.cost.anchor_year else
                           original_technology)
             if with_derivatives:
-                dtechnology_daverage = (floor_weight*exponent*tech_base**(exponent-1.0)
-                                       *(-self.cost.tech_scale/100.0))
-                result[elapsed] = (technology, dtechnology_daverage, matrix)
+                result[elapsed] = (technology, floor_weight*slope, matrix)
             else:
                 result[elapsed] = technology
         return result
@@ -657,7 +675,7 @@ def build_saved_revised_model(damage_path, *, decision_times=None,
                              ra=BASELINE.ra, eis=BASELINE.eis, prtp=BASELINE.prtp,
                              growth=BASELINE.growth, tech_const=BASELINE.tech_const,
                              tech_scale=BASELINE.tech_scale, backstop=BASELINE.backstop,
-                             learning_reference_year=None,
+                             learning_reference_year=None, wright_exponent=None,
                              gamma=BASELINE.gamma,
                              backstop_curvature=BASELINE.backstop_curvature,
                              mac_horizontal_shift=0.0,
@@ -716,12 +734,12 @@ def build_saved_revised_model(damage_path, *, decision_times=None,
             86252.0, 0.0, True, gamma=gamma)
     else:
         raise ValueError("backstop must be 's_curve', 'cubic', or 'exp_cubic'")
-    objective_class = (LearningFiveYearFlowObjective if tech_scale != 0
-                       else FiveYearFlowObjective)
-    if learning_reference_year is not None and tech_scale == 0:
+    learning_enabled = tech_scale != 0 or wright_exponent is not None
+    objective_class = LearningFiveYearFlowObjective if learning_enabled else FiveYearFlowObjective
+    if learning_reference_year is not None and not learning_enabled:
         raise ValueError("A fixed learning reference year requires endogenous learning")
-    learning_options = ({"learning_reference_year": learning_reference_year}
-                        if tech_scale != 0 else {})
+    learning_options = ({"learning_reference_year": learning_reference_year,
+                         "wright_exponent": wright_exponent} if learning_enabled else {})
     return objective_class(tree, damage, cost, emissions,
                            **learning_options,
                            ra=ra, eis=eis, time_pref=prtp,

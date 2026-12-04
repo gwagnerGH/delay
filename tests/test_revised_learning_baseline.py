@@ -17,7 +17,8 @@ from src.tree import TreeModel
 
 
 def objective(ra=15.0, eis=1.5, tech_scale=1.5, backstop='s_curve', gamma=0.0,
-              decision_times=None, learning_reference_year=None, cost_floor=0.0):
+              decision_times=None, learning_reference_year=None, cost_floor=0.0,
+              wright_exponent=None):
     tree = TreeModel([0, 5, 10] if decision_times is None else decision_times)
     emissions = FlatAfter2100Emissions(tree, 2, emissions_time_step=5)
     emissions.baseline_emission_setup()
@@ -39,9 +40,10 @@ def objective(ra=15.0, eis=1.5, tech_scale=1.5, backstop='s_curve', gamma=0.0,
             True, gamma=gamma)
     else:
         raise ValueError(backstop)
-    cls = LearningFiveYearFlowObjective if tech_scale else FiveYearFlowObjective
-    options = ({'learning_reference_year': learning_reference_year}
-               if tech_scale else {})
+    learning_enabled = tech_scale != 0 or wright_exponent is not None
+    cls = LearningFiveYearFlowObjective if learning_enabled else FiveYearFlowObjective
+    options = ({'learning_reference_year': learning_reference_year,
+                'wright_exponent': wright_exponent} if learning_enabled else {})
     return cls(tree, damage, cost, emissions, eis=eis, ra=ra,
                cost_floor=cost_floor, **options)
 
@@ -180,6 +182,27 @@ class LearningBaselineTests(unittest.TestCase):
             minus[i] -= h
             fd = (quantity.utility(plus)-quantity.utility(minus))/(2*h)
             self.assertLess(abs(fd-gradient[i]), 2e-8)
+
+    def test_wright_learning_uses_completed_abatement_and_matches_adjoint(self):
+        dates = [0, 5, 15, 35]
+        m = np.array([0.6, 1.2, 0.8, 0.5, 0.6, 0.7, 0.8])
+        for b in (-np.log2(0.8), 1.4771682749930792):
+            with self.subTest(wright_exponent=b):
+                model = objective(ra=10, tech_scale=0, decision_times=dates,
+                                  learning_reference_year=2040, wright_exponent=b)
+                technology = model.technology_by_year(m)
+                cumulative = model.emit.baseline_cumemit_periods
+                stock_ratio = m[0]*(cumulative[1]-cumulative[0])/(cumulative[2]-cumulative[0])
+                np.testing.assert_allclose(technology[0], [0.985**-5], atol=1e-14)
+                np.testing.assert_allclose(technology[5], (1+stock_ratio)**-b, atol=1e-14)
+                np.testing.assert_allclose(model.technology_by_year(0*m)[5], 1.0)
+                _, gradient = model.value_and_gradient(m)
+                h = 2e-4
+                for i, step in enumerate(h*np.eye(len(m))):
+                    near = model.utility(m+step)-model.utility(m-step)
+                    far = model.utility(m+2*step)-model.utility(m-2*step)
+                    finite = (8*near-far)/(12*h)
+                    self.assertAlmostEqual(gradient[i], finite, delta=3e-8)
 
     def test_cubic_cost_integrates_mac(self):
         c = objective(backstop='cubic', gamma=200000).cost

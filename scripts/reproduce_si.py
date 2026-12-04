@@ -1,4 +1,4 @@
-"""Print or execute the SI learning-measure and cost-floor sensitivities."""
+"""Print or execute the SI learning and cost-floor sensitivities."""
 
 import argparse
 import os
@@ -24,6 +24,12 @@ def jobs():
                     "OUTPUT_FOLDER": f"reproduced-quantity-learning-ref{reference_year}",
                 },
             )
+    yield (
+        "Wright-style learning, matched and illustrative rates with 0/5/10/15-year delays",
+        [sys.executable, "-m", "scripts.run_wright_learning_sensitivity",
+         "--output", str(ROOT / "data/new_outputs/reproduced_wright_learning")],
+        {},
+    )
     yield (
         "long-run cost floor, no delay plus 5/10/15-year delays",
         [sys.executable, str(ROOT / "scripts/run_cost_floor_sensitivity.py"),
