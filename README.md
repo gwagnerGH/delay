@@ -10,7 +10,6 @@ This is the reproduction-package for *The welfare cost of delayed climate policy
 - `data/R_and_R/` contains 11 consolidated result bundles for the main frontier, partial mitigation, tree, preference, technology, damage, backstop, growth, ensemble, and MAC-shift exhibits. These are the numerical inputs to `notebooks/paper_facing_plots.ipynb`. Larger CSVs are stored as `.csv.gz`; the notebook reads either format automatically. Each bundle's `README.json` and `certified_case_sources.csv` give provenance and case counts. The cluster's individual raw job folders are not included but can be regenerated using the python wrappers under `scripts/`.
 - `data/si_sensitivities/` has the learning-measure and long-run cost-floor results underlying the SI tables, including their saved run diagnostics.
 - `paper_outputs/` is the figure and table snapshot used for the manuscript and SI. The nine `figures/` assets named in the supplied manuscript and SI are present. `notebooks/paper_facing_plots.ipynb` regenerates them.
-- `tests/` contains model and regression checks.
 
 The paper exhibits map to the retained array runners as follows:
 
@@ -40,12 +39,6 @@ python scripts/render_paper.py
 ```
 
 The figure runner executes the notebook's code cells with this repository as its working directory. It writes regenerated figures, tables, and a render manifest to `data/new_outputs/paper_facing_plots/`. 
-
-For the model's active tests:
-
-```bash
-python -m unittest discover -s tests
-```
 
 ## Recompute model outcomes
 
