@@ -57,7 +57,7 @@ def main():
     require(ROOT / "data" / "revised_default" / "full_baseline_start.npz")
     require(ROOT / "notebooks" / "paper_facing_plots.ipynb")
     for bundle in RUNS:
-        require(ROOT / "data" / "R_and_R" / bundle / "README.json")
+        require_csv(bundle, "certified_case_sources.csv")
         require_csv(bundle, "certified_results.csv")
         if bundle != "download-ensemble":
             require_csv(bundle, "certified_node_metrics.csv")
